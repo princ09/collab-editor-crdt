@@ -14,7 +14,7 @@
 <textarea id="L" disabled></textarea>
 <script type="module">
 import {Doc} from './crdt.js';
-const API='__API__',$=id=>document.getElementById(id);
+const API='https://collab-editor-crdt.onrender.com',$=id=>document.getElementById(id);
 const shuffle=a=>a.sort(()=>Math.random()-.5);
 // Replica: a Doc bound to a textarea. send(ops) is supplied by the transport.
 class Replica{

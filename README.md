@@ -3,7 +3,7 @@
 Real-time text editing where several people type at once and every copy ends up identical, with no central lock. Node websocket server plus a static page.
 
 - **Live demo:** https://princ09.github.io/collab-editor-crdt/ (section 2 uses the Render backend)
-- **API:** __API__/health
+- **API:** https://collab-editor-crdt.onrender.com/health
 
 ## How it works
 - **RGA text CRDT** (`docs/crdt.js`): each character has a unique id (`counter@site`, a Lamport counter). An insert names the character it goes after. Concurrent inserts at the same spot are ordered by id, so all replicas pick the same order.
