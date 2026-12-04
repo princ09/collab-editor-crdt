@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Collaborative editor (CRDT)</title>
+<style>body{background:#0a192f;color:#ccd6f6;font:15px/1.5 monospace;max-width:960px;margin:24px auto;padding:0 16px}a{color:#64ffda}input,select,button,textarea{font:inherit;background:#112240;color:#ccd6f6;border:1px solid #233554;border-radius:4px;padding:6px}button{color:#64ffda;border-color:#64ffda;cursor:pointer}textarea{width:100%;box-sizing:border-box;height:140px}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}small{color:#8892b0}pre{background:#112240;padding:8px;border-radius:6px;overflow:auto;max-height:140px}h3{margin-bottom:4px}</style>
+<a href="https://princ09.github.io/projects.html">&larr; Projects</a> · <a href="https://github.com/princ09/collab-editor-crdt">Code</a>
+<h1>Collaborative editor (CRDT)</h1>
+<p>A text CRDT (RGA: every character has a unique id, deletes are tombstones) so edits merge without a central lock. Two ways to try it.</p>
+<h3>1. Two replicas in this page</h3>
+<p>Type in both boxes. Tick "offline" on one, edit both, then untick: the queued edits are sent and both boxes converge. The simulated link also delays and reorders messages.</p>
+<div class="row">
+<div><b>Replica A</b> <label><input type="checkbox" id="offA"> offline</label><textarea id="A">Hello world</textarea><small id="sa"></small></div>
+<div><b>Replica B</b> <label><input type="checkbox" id="offB"> offline</label><textarea id="B"></textarea><small id="sb"></small></div></div>
+<p><small id="conv"></small></p>
+<h3>2. Live room (real server)</h3>
+<p>Room: <input id="room" value="lobby" size="12"> <button id="join">Join</button> <small id="ls">not connected</small><br><small>Open this page in two tabs, join the same room. Render free tier: the first connection can take about 50 seconds. State is in memory and resets on restart; anyone who knows the room name can edit it.</small></p>
+<textarea id="L" disabled></textarea>
+<script type="module">
+import {Doc} from './crdt.js';
+const API='__API__',$=id=>document.getElementById(id);
+const shuffle=a=>a.sort(()=>Math.random()-.5);
+// Replica: a Doc bound to a textarea. send(ops) is supplied by the transport.
+class Replica{
+  constructor(site,ta,send){this.doc=new Doc(site);this.ta=ta;this.send=send;this.queue=[];this.offline=false;
+    ta.addEventListener('input',()=>{const ops=this.doc.applyTextChange(ta.value);this.out(ops)});}
+  out(ops){ops=ops.filter(Boolean);if(!ops.length)return;if(this.offline)this.queue.push(...ops);else this.send(ops)}
+  setOffline(v){this.offline=v;if(!v&&this.queue.length){this.send(this.queue);this.queue=[]}}
+  receive(ops){const ta=this.ta;const cur=ta.selectionStart;const left=cur>0?this.doc.idAt(cur-1):null;
+    for(const o of ops)this.doc.apply(o);
+    // keep local-only edits visible: text always comes from the doc
+    ta.value=this.doc.text();
+    if(left!=null){const p=this.doc.visibleIndexOf(left)+1;ta.setSelectionRange(p,p)}}
+}
+const A=new Replica('A',$('A'),ops=>setTimeout(()=>B.receive(shuffle(ops.slice())),300+Math.random()*500));
+const B=new Replica('B',$('B'),ops=>setTimeout(()=>A.receive(shuffle(ops.slice())),300+Math.random()*500));
+for(const o of A.doc.applyTextChange('Hello world'))B.receive([o]);
+$('A').value=A.doc.text();$('B').value=B.doc.text();
+$('offA').onchange=e=>A.setOffline(e.target.checked);$('offB').onchange=e=>B.setOffline(e.target.checked);
+function stat(){$('sa').textContent=`${A.doc.length} chars, ${A.doc.nodes.length} nodes (incl. deleted), ${A.queue.length} queued`;$('sb').textContent=`${B.doc.length} chars, ${B.doc.nodes.length} nodes, ${B.queue.length} queued`;
+  $('conv').textContent=A.doc.text()===B.doc.text()?'Converged: both replicas show the same text.':'Not converged yet (edits in flight or a replica is offline).'}
+setInterval(stat,300);
+// live room
+let ws,L;
+$('join').onclick=()=>{if(ws)ws.close();const ls=$('ls');ls.textContent='connecting (server may be waking up)...';
+  const site='u'+Math.random().toString(36).slice(2,7);ws=new WebSocket(API.replace(/^http/,'ws')+'/?room='+encodeURIComponent($('room').value));
+  L=new Replica(site,$('L'),ops=>ws.readyState===1&&ws.send(JSON.stringify({type:'ops',ops})));
+  ws.onopen=()=>{$('L').disabled=false;ls.textContent='connected'};
+  ws.onmessage=m=>{const j=JSON.parse(m.data);if(j.type==='sync'||j.type==='ops')L.receive(j.ops);if(j.type==='peers')ls.textContent=`connected, ${j.n} client(s) in room`};
+  ws.onclose=()=>{$('L').disabled=true;ls.textContent='disconnected'};ws.onerror=()=>ls.textContent='connection failed (server may be waking, try again)'};
+</script></html>

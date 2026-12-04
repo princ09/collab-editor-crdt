@@ -1,0 +1,1 @@
+{"name":"collab-editor-crdt","version":"1.0.0","type":"module","scripts":{"start":"node server.js","test":"node --test test/crdt.test.js"},"license":"MIT","author":"Rajkumar Gupta","dependencies":{"ws":"^8.18.0"}}
